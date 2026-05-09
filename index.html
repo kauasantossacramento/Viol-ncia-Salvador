@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<meta name="robots" content="noindex,nofollow"/>
+<meta http-equiv="X-UA-Compatible" content="IE=edge"/>
+<title>Monitor de Violência · Salvador, BA</title>
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+<!-- Google Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet"/>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#060b18;--bg2:#0d1427;--bg3:#131c35;--bg4:#1a2545;
+  --border:#1e2d52;--border2:#2a3d70;
+  --text:#c8d6f0;--text2:#8499c4;--text3:#4a5e8a;
+  --accent:#3b82f6;--accent2:#1d4ed8;
+  --red:#ef4444;--red2:#b91c1c;--red3:#7f1d1d;
+  --orange:#f97316;--yellow:#eab308;--green:#22c55e;--purple:#a855f7;
+  --crit:#ff1a1a;--alto:#f97316;--mod:#eab308;--baixo:#22c55e;
+  --radius:10px;--shadow:0 4px 24px rgba(0,0,0,.5);
+  --glow-red:0 0 20px rgba(239,68,68,.4);
+  --glow-orange:0 0 20px rgba(249,115,22,.4);
+  --glow-yellow:0 0 20px rgba(234,179,8,.3);
+  --glow-green:0 0 16px rgba(34,197,94,.3);
+}
+html,body{height:100%;overflow:hidden;font-family:'Inter',sans-serif;background:var(--bg);color:var(--text)}
+a{color:inherit;text-decoration:none}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* ─── LAYOUT ─── */
+#app{display:grid;grid-template-rows:64px 80px 1fr 30px;height:100vh;gap:0}
+
+/* ─── HEADER ─── */
+header{
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:16px;padding:0 20px;
+  position:relative;z-index:100;
+}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Rajdhani',sans-serif;font-size:1.3rem;font-weight:700;color:#fff;white-space:nowrap}
+.logo i{color:var(--red);font-size:1.5rem;animation:pulse-icon 2s infinite}
+@keyframes pulse-icon{0%,100%{text-shadow:0 0 6px var(--red)}50%{text-shadow:var(--glow-red)}}
+.badge-live{background:var(--red);color:#fff;font-size:.65rem;font-weight:700;padding:2px 6px;border-radius:20px;letter-spacing:.05em;animation:blink 1.5s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+.header-mid{flex:1;display:flex;align-items:center;gap:12px;padding:0 12px}
+.h-stat{display:flex;flex-direction:column;align-items:center;padding:0 14px;border-right:1px solid var(--border)}
+.h-stat:last-child{border-right:none}
+.h-stat .val{font-size:1.3rem;font-weight:700;line-height:1}
+.h-stat .lbl{font-size:.65rem;color:var(--text2);text-transform:uppercase;letter-spacing:.06em;margin-top:2px}
+.header-right{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.btn{
+  display:flex;align-items:center;gap:7px;
+  padding:8px 14px;border:none;border-radius:6px;cursor:pointer;
+  font-size:.8rem;font-weight:600;transition:all .2s;font-family:'Inter',sans-serif
+}
+.btn-update{background:var(--accent);color:#fff}
+.btn-update:hover{background:var(--accent2);transform:translateY(-1px)}
+.btn-update:disabled{background:var(--border2);cursor:not-allowed;transform:none}
+.btn-update.loading .fa-sync{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toggle-wrap{display:flex;align-items:center;gap:8px;font-size:.75rem;color:var(--text2)}
+.toggle{position:relative;width:38px;height:20px;cursor:pointer}
+.toggle input{opacity:0;width:0;height:0}
+.toggle-slider{
+  position:absolute;inset:0;background:var(--bg3);
+  border-radius:20px;transition:.3s;border:1px solid var(--border2)
+}
+.toggle-slider:before{
+  content:'';position:absolute;width:14px;height:14px;
+  left:3px;top:2px;background:#fff;border-radius:50%;transition:.3s
+}
+.toggle input:checked+.toggle-slider{background:var(--accent)}
+.toggle input:checked+.toggle-slider:before{transform:translateX(18px)}
+#last-update-lbl{font-size:.72rem;color:var(--text3)}
+
+/* ─── STATS ROW ─── */
+.stats-row{
+  display:flex;gap:10px;padding:10px 20px;
+  background:var(--bg2);border-bottom:1px solid var(--border);overflow-x:auto
+}
+.stat-card{
+  flex:1;min-width:130px;display:flex;align-items:center;gap:12px;
+  padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--bg3);transition:.2s;cursor:default
+}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-1px)}
+.stat-card .icon{width:38px;height:38px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.1rem;flex-shrink:0}
+.stat-card .info .val{font-size:1.5rem;font-weight:700;line-height:1}
+.stat-card .info .lbl{font-size:.68rem;color:var(--text2);text-transform:uppercase;letter-spacing:.05em;margin-top:2px}
+.s-crit .icon{background:rgba(239,68,68,.15);color:var(--red)}
+.s-crit .val{color:var(--red)}
+.s-alto .icon{background:rgba(249,115,22,.15);color:var(--orange)}
+.s-alto .val{color:var(--orange)}
+.s-mod .icon{background:rgba(234,179,8,.15);color:var(--yellow)}
+.s-mod .val{color:var(--yellow)}
+.s-ok .icon{background:rgba(34,197,94,.15);color:var(--green)}
+.s-ok .val{color:var(--green)}
+.s-total .icon{background:rgba(59,130,246,.15);color:var(--accent)}
+.s-total .val{color:var(--accent)}
+
+/* ─── MAIN CONTENT ─── */
+.main{display:grid;grid-template-columns:1fr 360px;gap:0;height:100%;overflow:hidden}
+
+/* ─── MAP ─── */
+.map-wrap{position:relative;background:var(--bg)}
+#map{width:100%;height:100%}
+.map-legend{
+  position:absolute;bottom:24px;left:16px;z-index:800;
+  background:rgba(6,11,24,.88);backdrop-filter:blur(8px);
+  border:1px solid var(--border2);border-radius:var(--radius);
+  padding:12px 16px;font-size:.75rem
+}
+.map-legend h4{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text2);margin-bottom:8px}
+.leg-item{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+.leg-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.leg-crit{background:var(--crit);box-shadow:var(--glow-red)}
+.leg-alto{background:var(--alto);box-shadow:var(--glow-orange)}
+.leg-mod{background:var(--mod)}
+.leg-baixo{background:var(--baixo)}
+.leg-sem{background:var(--text3)}
+.map-overlay{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:800;
+  background:rgba(6,11,24,.85);backdrop-filter:blur(8px);
+  border:1px solid var(--border2);border-radius:20px;
+  padding:6px 16px;font-size:.75rem;color:var(--text2);
+  pointer-events:none;white-space:nowrap
+}
+
+/* ─── SIDE PANEL ─── */
+.side{
+  background:var(--bg2);border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden
+}
+.tab-bar{
+  display:flex;border-bottom:1px solid var(--border);flex-shrink:0
+}
+.tab{
+  flex:1;padding:12px 8px;text-align:center;font-size:.75rem;font-weight:600;
+  text-transform:uppercase;letter-spacing:.06em;color:var(--text2);
+  cursor:pointer;border-bottom:2px solid transparent;transition:.2s
+}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(59,130,246,.05)}
+.tab:hover:not(.active){color:var(--text);background:var(--bg3)}
+.tab-content{flex:1;overflow-y:auto;padding:14px}
+.tab-pane{display:none}
+.tab-pane.active{display:block}
+
+/* Ranking */
+.rank-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;
+  border-radius:8px;margin-bottom:6px;cursor:pointer;transition:.2s;
+  border:1px solid transparent
+}
+.rank-item:hover{background:var(--bg3);border-color:var(--border)}
+.rank-num{width:22px;font-size:.75rem;font-weight:700;color:var(--text3);text-align:right;flex-shrink:0}
+.rank-num.gold{color:#f59e0b}
+.rank-num.silver{color:#94a3b8}
+.rank-num.bronze{color:#b45309}
+.rank-name{flex:1;font-size:.82rem;font-weight:500}
+.rank-bar-wrap{width:80px;height:6px;background:var(--bg);border-radius:3px;overflow:hidden}
+.rank-bar{height:100%;border-radius:3px;transition:width .6s ease}
+.rank-score{width:28px;font-size:.75rem;font-weight:700;text-align:right;flex-shrink:0}
+
+/* News feed */
+.news-item{
+  border:1px solid var(--border);border-radius:8px;padding:11px;
+  margin-bottom:8px;cursor:pointer;transition:.2s;
+  border-left-width:3px
+}
+.news-item:hover{background:var(--bg3);transform:translateX(2px)}
+.news-item.c-homicidio{border-left-color:var(--red)}
+.news-item.c-tiroteio{border-left-color:#ff4500}
+.news-item.c-trafico{border-left-color:var(--purple)}
+.news-item.c-sequestro{border-left-color:#ec4899}
+.news-item.c-assalto{border-left-color:var(--orange)}
+.news-item.c-roubo{border-left-color:var(--yellow)}
+.news-item.c-briga{border-left-color:var(--accent)}
+.news-item.c-acidente{border-left-color:var(--text3)}
+.news-item.c-outro{border-left-color:var(--text3)}
+.news-header{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+.news-badge{
+  font-size:.62rem;font-weight:700;padding:2px 7px;border-radius:20px;
+  text-transform:uppercase;letter-spacing:.04em;background:rgba(255,255,255,.08)
+}
+.news-neigh{font-size:.7rem;font-weight:600;color:var(--text2)}
+.news-src{font-size:.65rem;color:var(--text3);margin-left:auto}
+.news-desc{font-size:.77rem;line-height:1.4;color:var(--text)}
+.news-time{font-size:.65rem;color:var(--text3);margin-top:4px}
+
+/* Summary */
+.summary-box{
+  background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);
+  padding:14px;font-size:.8rem;line-height:1.6;color:var(--text);margin-bottom:14px
+}
+.summary-box .ia-tag{
+  display:inline-flex;align-items:center;gap:5px;
+  font-size:.65rem;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em
+}
+.sources-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.source-tag{
+  font-size:.68rem;padding:3px 10px;border-radius:20px;
+  background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25);color:var(--accent)
+}
+
+/* Update overlay */
+.updating-overlay{
+  position:absolute;inset:0;background:rgba(6,11,24,.75);
+  display:none;align-items:center;justify-content:center;
+  flex-direction:column;gap:16px;z-index:900;backdrop-filter:blur(4px)
+}
+.updating-overlay.show{display:flex}
+.spin-ring{
+  width:60px;height:60px;border-radius:50%;
+  border:3px solid var(--border);border-top-color:var(--accent);
+  animation:spin .8s linear infinite
+}
+.updating-overlay p{color:var(--text2);font-size:.85rem}
+
+/* Status bar */
+.status-bar{
+  background:var(--bg2);border-top:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:16px;
+  font-size:.7rem;color:var(--text3)
+}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex-shrink:0}
+.status-dot.loading{background:var(--yellow);animation:blink 1s infinite}
+.status-dot.error{background:var(--red)}
+#status-msg{flex:1}
+#next-upd{margin-left:auto}
+
+/* Leaflet custom popup */
+.leaflet-popup-content-wrapper{
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:var(--radius);color:var(--text);box-shadow:var(--shadow);
+  font-family:'Inter',sans-serif
+}
+.leaflet-popup-tip-container{display:none}
+.leaflet-popup-content{margin:0;padding:14px;min-width:200px}
+.pop-title{font-weight:700;font-size:.9rem;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:6px}
+.pop-index{font-size:2rem;font-weight:900;line-height:1}
+.pop-level{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.pop-items{font-size:.75rem;color:var(--text2)}
+.pop-item{margin-bottom:3px;display:flex;align-items:center;gap:6px}
+.pop-item i{width:14px;text-align:center;font-size:.7rem}
+
+/* Empty state */
+.empty{text-align:center;padding:40px 20px;color:var(--text3)}
+.empty i{font-size:2rem;margin-bottom:10px;display:block;opacity:.4}
+.empty p{font-size:.8rem}
+
+/* Pulse animation for critical markers */
+@keyframes pulse-ring{
+  0%{transform:scale(1);opacity:.8}
+  100%{transform:scale(2.5);opacity:0}
+}
+.pulsing::after{
+  content:'';position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:100%;height:100%;border-radius:50%;
+  animation:pulse-ring 1.5s ease-out infinite
+}
+
+/* Responsive */
+@media(max-width:900px){
+  .main{grid-template-columns:1fr}
+  .side{display:none}
+  #app{grid-template-rows:56px 72px 1fr 28px}
+}
+@media(max-width:600px){
+  .stats-row{gap:6px;padding:8px 10px}
+  header{padding:0 10px;gap:8px}
+  .logo span.logo-text{display:none}
+}
+</style>
+</head>
+
+<body>
+<div id="app">
+
+<!-- ═══ HEADER ═══ -->
+<header>
+  <div class="logo">
+    <i class="fas fa-shield-alt"></i>
+    <span class="logo-text">Monitor de Violência</span>
+    <span style="color:var(--text2);font-weight:400;font-size:.85rem;font-family:'Inter'">Salvador, BA</span>
+    <span class="badge-live">AO VIVO</span>
+  </div>
+
+  <div class="header-mid">
+    <div class="h-stat">
+      <span class="val" id="h-total" style="color:var(--accent)">—</span>
+      <span class="lbl">Incidentes</span>
+    </div>
+    <div class="h-stat">
+      <span class="val" id="h-bairros" style="color:var(--orange)">—</span>
+      <span class="lbl">Bairros afetados</span>
+    </div>
+    <div class="h-stat">
+      <span class="val" id="h-mais-perig" style="color:var(--red);font-size:.95rem">—</span>
+      <span class="lbl">Mais perigoso</span>
+    </div>
+  </div>
+
+  <div class="header-right">
+    <div id="last-update-lbl"><i class="far fa-clock" style="margin-right:4px"></i><span id="lu-time">Nunca</span></div>
+    <div class="toggle-wrap">
+      <span>Auto 1h</span>
+      <label class="toggle"><input type="checkbox" id="auto-chk"><span class="toggle-slider"></span></label>
+    </div>
+    <button class="btn btn-update" id="btn-upd" onclick="triggerUpdate()">
+      <i class="fas fa-sync"></i> Atualizar
+    </button>
+  </div>
+</header>
+
+<!-- ═══ STATS ROW ═══ -->
+<div class="stats-row">
+  <div class="stat-card s-crit">
+    <div class="icon"><i class="fas fa-skull-crossbones"></i></div>
+    <div class="info"><div class="val" id="sc-crit">0</div><div class="lbl">Zona Crítica</div></div>
+  </div>
+  <div class="stat-card s-alto">
+    <div class="icon"><i class="fas fa-exclamation-triangle"></i></div>
+    <div class="info"><div class="val" id="sc-alto">0</div><div class="lbl">Alto Risco</div></div>
+  </div>
+  <div class="stat-card s-mod">
+    <div class="icon"><i class="fas fa-exclamation-circle"></i></div>
+    <div class="info"><div class="val" id="sc-mod">0</div><div class="lbl">Moderado</div></div>
+  </div>
+  <div class="stat-card s-ok">
+    <div class="icon"><i class="fas fa-check-circle"></i></div>
+    <div class="info"><div class="val" id="sc-baixo">0</div><div class="lbl">Baixo Risco</div></div>
+  </div>
+  <div class="stat-card s-total">
+    <div class="icon"><i class="fas fa-newspaper"></i></div>
+    <div class="info"><div class="val" id="sc-total">0</div><div class="lbl">Total Incidentes</div></div>
+  </div>
+</div>
+
+<!-- ═══ MAIN ═══ -->
+<div class="main">
+  <!-- MAP -->
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="map-overlay"><i class="fas fa-map-marker-alt" style="color:var(--red);margin-right:5px"></i>Salvador, Bahia — Mapa interativo de violência</div>
+    <div class="map-legend">
+      <h4><i class="fas fa-circle-info" style="margin-right:4px"></i>Nível de Risco</h4>
+      <div class="leg-item"><div class="leg-dot leg-crit"></div><span>Crítico (81–100)</span></div>
+      <div class="leg-item"><div class="leg-dot leg-alto"></div><span>Alto (61–80)</span></div>
+      <div class="leg-item"><div class="leg-dot leg-mod"></div><span>Moderado (41–60)</span></div>
+      <div class="leg-item"><div class="leg-dot leg-baixo"></div><span>Baixo (0–40)</span></div>
+      <div class="leg-item"><div class="leg-dot leg-sem"></div><span>Sem dados</span></div>
+    </div>
+    <div class="updating-overlay" id="map-overlay">
+      <div class="spin-ring"></div>
+      <p>Consultando notícias via IA…</p>
+    </div>
+  </div>
+
+  <!-- SIDE PANEL -->
+  <div class="side">
+    <div class="tab-bar">
+      <div class="tab active" data-tab="ranking"><i class="fas fa-ranking-star"></i> Ranking</div>
+      <div class="tab" data-tab="noticias"><i class="fas fa-newspaper"></i> Notícias</div>
+      <div class="tab" data-tab="resumo"><i class="fas fa-robot"></i> IA</div>
+    </div>
+    <div class="tab-content">
+      <div class="tab-pane active" id="tab-ranking">
+        <div id="ranking-list"><div class="empty"><i class="fas fa-chart-bar"></i><p>Aguardando dados…</p></div></div>
+      </div>
+      <div class="tab-pane" id="tab-noticias">
+        <div id="news-list"><div class="empty"><i class="fas fa-newspaper"></i><p>Aguardando dados…</p></div></div>
+      </div>
+      <div class="tab-pane" id="tab-resumo">
+        <div id="summary-wrap"><div class="empty"><i class="fas fa-robot"></i><p>Aguardando análise da IA…</p></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ STATUS BAR ═══ -->
+<div class="status-bar">
+  <div class="status-dot" id="status-dot"></div>
+  <span id="status-msg">Iniciando sistema…</span>
+  <span id="next-upd"></span>
+</div>
+
+</div><!-- #app -->
+
+<!-- Libs -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-analytics-compat.js"></script>
+
+<script>
+/* ====================================================
+   MONITOR DE VIOLÊNCIA — SALVADOR, BA
+   Sistema de acompanhamento em tempo real
+   Powered by Gemini AI + Google Search
+==================================================== */
+
+// ── Anti-inspeção ──────────────────────────────────
+(function(){
+  document.addEventListener('contextmenu',e=>e.preventDefault());
+  document.addEventListener('keydown',function(e){
+    var k=e.keyCode||e.which;
+    if(k===123)return stop(e);                              // F12
+    if(e.ctrlKey&&e.shiftKey&&(k===73||k===74||k===67))return stop(e); // Ctrl+Shift+I/J/C
+    if(e.ctrlKey&&(k===85||k===83))return stop(e);         // Ctrl+U / Ctrl+S
+  });
+  function stop(e){e.preventDefault();e.stopPropagation();return false}
+  // Devtools detector simples
+  var t=document.createElement('div');
+  Object.defineProperty(t,'id',{get:function(){
+    document.body.style.opacity='0';
+    setTimeout(function(){document.body.style.opacity='1'},3000);
+  }});
+  setInterval(function(){console.log('%c ',t)},1000);
+})();
+
+// ── Firebase (Analytics) ───────────────────────────
+(function(){
+  try{
+    var cfg=JSON.parse(atob('eyJhcGlLZXkiOiJBSXphU3lDVVp1anZ3dFJOX0IyX05DRlo1STNqeXBJdE5GTXhMd3MiLCJhdXRoRG9tYWluIjoidmlvbGVuY2lhLTE3YmQ2LmZpcmViYXNlYXBwLmNvbSIsInByb2plY3RJZCI6InZpb2xlbmNpYS0xN2JkNiIsInN0b3JhZ2VCdWNrZXQiOiJ2aW9sZW5jaWEtMTdiZDYuZmlyZWJhc2VzdG9yYWdlLmFwcCIsIm1lc3NhZ2luZ1NlbmRlcklkIjoiMTA4Mjc0ODY2OTgyMyIsImFwcElkIjoiMToxMDgyNzQ4NjY5ODIzOndlYjowMGQyOWI3Y2M4YTgyNzUyNTU1NDRhIiwibWVhc3VyZW1lbnRJZCI6IkctMTFFTEtMTTRKMiJ9'));
+    var app=firebase.initializeApp(cfg);
+    firebase.analytics(app);
+  }catch(e){}
+})();
+
+// ── Bairros de Salvador ────────────────────────────
+var BAIRROS=[
+  {id:'pelourinho',n:'Pelourinho',lat:-12.9714,lng:-38.5102},
+  {id:'comercio',n:'Comércio',lat:-12.9689,lng:-38.5250},
+  {id:'vitoria',n:'Vitória',lat:-13.0050,lng:-38.5200},
+  {id:'barra',n:'Barra',lat:-13.0097,lng:-38.5318},
+  {id:'ondina',n:'Ondina',lat:-13.0066,lng:-38.5188},
+  {id:'graca',n:'Graça',lat:-12.9890,lng:-38.5150},
+  {id:'canela',n:'Canela',lat:-13.0000,lng:-38.5100},
+  {id:'campo_grande',n:'Campo Grande',lat:-12.9950,lng:-38.5067},
+  {id:'nazare',n:'Nazaré',lat:-12.9983,lng:-38.5200},
+  {id:'barris',n:'Barris',lat:-12.9917,lng:-38.5150},
+  {id:'garcia',n:'Garcia',lat:-12.9800,lng:-38.5100},
+  {id:'federacao',n:'Federação',lat:-12.9780,lng:-38.5050},
+  {id:'engenho_federacao',n:'Engenho Velho da Federação',lat:-12.9700,lng:-38.5200},
+  {id:'alto_pombas',n:'Alto das Pombas',lat:-12.9750,lng:-38.5050},
+  {id:'rio_vermelho',n:'Rio Vermelho',lat:-12.9883,lng:-38.4867},
+  {id:'liberdade',n:'Liberdade',lat:-12.9564,lng:-38.4926},
+  {id:'brotas',n:'Brotas',lat:-12.9700,lng:-38.4756},
+  {id:'doron',n:'Doron',lat:-12.9600,lng:-38.4700},
+  {id:'engenho_brotas',n:'Engenho Velho de Brotas',lat:-12.9650,lng:-38.4900},
+  {id:'nordeste',n:'Nordeste de Amaralina',lat:-13.0036,lng:-38.4534},
+  {id:'santa_cruz',n:'Santa Cruz',lat:-13.0019,lng:-38.4668},
+  {id:'pituba',n:'Pituba',lat:-12.9936,lng:-38.4534},
+  {id:'itaigara',n:'Itaigara',lat:-12.9919,lng:-38.4486},
+  {id:'iguatemi',n:'Iguatemi',lat:-12.9886,lng:-38.4556},
+  {id:'jaguaribe',n:'Jaguaribe',lat:-12.9800,lng:-38.4100},
+  {id:'imbui',n:'Imbuí',lat:-12.9800,lng:-38.4278},
+  {id:'cabula',n:'Cabula',lat:-12.9678,lng:-38.4434},
+  {id:'sussuarana',n:'Sussuarana',lat:-12.9567,lng:-38.4534},
+  {id:'sao_caetano',n:'São Caetano',lat:-12.9456,lng:-38.4580},
+  {id:'sao_cristovao',n:'São Cristóvão',lat:-12.9578,lng:-38.4312},
+  {id:'tancredo',n:'Tancredo Neves',lat:-12.9456,lng:-38.4312},
+  {id:'narandiba',n:'Narandiba',lat:-12.9517,lng:-38.4434},
+  {id:'uruguai',n:'Uruguai',lat:-12.9467,lng:-38.4200},
+  {id:'pau_lima',n:'Pau da Lima',lat:-12.9317,lng:-38.4200},
+  {id:'cajazeiras',n:'Cajazeiras',lat:-12.9217,lng:-38.4100},
+  {id:'fazenda_grande',n:'Fazenda Grande do Retiro',lat:-12.9317,lng:-38.4350},
+  {id:'valeria',n:'Valéria',lat:-12.9067,lng:-38.4300},
+  {id:'sao_marcos',n:'São Marcos',lat:-12.9400,lng:-38.4600},
+  {id:'boca_do_rio',n:'Boca do Rio',lat:-12.9667,lng:-38.3956},
+  {id:'patamares',n:'Patamares',lat:-12.9714,lng:-38.3956},
+  {id:'piata',n:'Piatã',lat:-12.9596,lng:-38.3742},
+  {id:'stella_maris',n:'Stella Maris',lat:-12.9520,lng:-38.3593},
+  {id:'itapua',n:'Itapuã',lat:-12.9347,lng:-38.3500},
+  {id:'mussurunga',n:'Mussurunga',lat:-12.9300,lng:-38.3900},
+  {id:'calcada',n:'Calçada',lat:-12.9378,lng:-38.5102},
+  {id:'ribeira',n:'Ribeira',lat:-12.9267,lng:-38.5084},
+  {id:'bonfim',n:'Bonfim',lat:-12.9267,lng:-38.5168},
+  {id:'periperi',n:'Periperi',lat:-12.8700,lng:-38.4900},
+  {id:'plataforma',n:'Plataforma',lat:-12.8900,lng:-38.4700},
+  {id:'coutos',n:'Coutos',lat:-12.8700,lng:-38.5100},
+  {id:'praia_grande',n:'Praia Grande',lat:-12.9700,lng:-38.5300},
+  {id:'suburbio',n:'Subúrbio Ferroviário',lat:-12.8800,lng:-38.5000},
+];
+
+// ── Estado global ──────────────────────────────────
+var STATE={
+  data:null,
+  autoTimer:null,
+  nextUpdateAt:null,
+  markers:{},
+  activeTab:'ranking',
+  isUpdating:false,
+};
+
+// ── Mapa ───────────────────────────────────────────
+var map=L.map('map',{
+  center:[-12.9714,-38.5102],
+  zoom:12,
+  zoomControl:true,
+  attributionControl:false,
+  minZoom:11,
+  maxZoom:17,
+  maxBounds:[[-13.2,-38.7],[-12.7,-38.2]],
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  maxZoom:19,subdomains:'abcd'
+}).addTo(map);
+
+// Créditos discretos
+L.control.attribution({position:'bottomright'})
+  .addAttribution('© <a href="https://carto.com">CARTO</a>')
+  .addTo(map);
+
+// ── Funções de cor ─────────────────────────────────
+function indexColor(v){
+  if(v>=81)return'#ef4444';
+  if(v>=61)return'#f97316';
+  if(v>=41)return'#eab308';
+  if(v>0) return'#22c55e';
+  return'#4a5e8a';
+}
+function indexLabel(v){
+  if(v>=81)return'Crítico';
+  if(v>=61)return'Alto Risco';
+  if(v>=41)return'Moderado';
+  if(v>0) return'Baixo Risco';
+  return'Sem dados';
+}
+function indexGlow(v){
+  if(v>=81)return'0 0 18px rgba(239,68,68,.7)';
+  if(v>=61)return'0 0 14px rgba(249,115,22,.6)';
+  if(v>=41)return'0 0 10px rgba(234,179,8,.4)';
+  return'none';
+}
+function crimeIcon(t){
+  var m={
+    homicidio:'💀',tiroteio:'🔫',trafico:'⚠️',sequestro:'🔒',
+    assalto:'🦹',roubo:'💼',briga:'👊',acidente:'🚨',outro:'📌'
+  };
+  return m[t]||'📌';
+}
+function crimeColor(t){
+  var m={
+    homicidio:'#ef4444',tiroteio:'#ff4500',trafico:'#a855f7',
+    sequestro:'#ec4899',assalto:'#f97316',roubo:'#eab308',
+    briga:'#3b82f6',acidente:'#6b7280',outro:'#6b7280'
+  };
+  return m[t]||'#6b7280';
+}
+function crimeLabel(t){
+  var m={
+    homicidio:'Homicídio',tiroteio:'Tiroteio',trafico:'Tráfico',
+    sequestro:'Sequestro',assalto:'Assalto',roubo:'Roubo',
+    briga:'Briga',acidente:'Acidente',outro:'Outro'
+  };
+  return m[t]||'Ocorrência';
+}
+
+// ── Inicializa marcadores base (sem dados) ─────────
+BAIRROS.forEach(function(b){
+  var r=10;
+  var m=L.circleMarker([b.lat,b.lng],{
+    radius:r,
+    fillColor:'#4a5e8a',
+    color:'#1e2d52',
+    weight:1.5,
+    fillOpacity:.55,
+    className:'bairro-marker',
+  }).addTo(map);
+  m.bindPopup('',{maxWidth:260,className:'sv-popup'});
+  m.on('click',function(){flyToBairro(b,m)});
+  m.on('mouseover',function(){m.setStyle({fillOpacity:.85,weight:2.5})});
+  m.on('mouseout',function(){m.setStyle({fillOpacity:.55,weight:1.5})});
+  STATE.markers[b.n]=m;
+  STATE.markers[b.id]=m;
+});
+
+function flyToBairro(b,m){
+  map.flyTo([b.lat,b.lng],14,{duration:.8});
+}
+
+// ── Atualiza marcadores com dados ──────────────────
+function updateMarkers(neighborhoods,incidents){
+  BAIRROS.forEach(function(b){
+    var idx=0;
+    // Busca pelo nome exato ou variações
+    var keys=Object.keys(neighborhoods);
+    keys.forEach(function(k){
+      var kn=k.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+      var bn=b.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+      if(kn===bn||kn.includes(bn)||bn.includes(kn)){
+        idx=neighborhoods[k];
+      }
+    });
+
+    var m=STATE.markers[b.n]||STATE.markers[b.id];
+    if(!m)return;
+
+    var col=indexColor(idx);
+    var rad=idx>=81?20:idx>=61?16:idx>=41?13:idx>0?11:9;
+
+    m.setStyle({
+      fillColor:col,
+      color:idx>0?col:'#1e2d52',
+      weight:idx>=61?2.5:1.5,
+      fillOpacity:idx>0?.75:.35,
+    });
+    m.setRadius(rad);
+
+    // Incidentes deste bairro
+    var bInc=incidents.filter(function(i){
+      var bn=b.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+      var inn=(i.neighborhood||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+      return inn.includes(bn)||bn.includes(inn);
+    });
+
+    var popHtml='<div class="pop-title"><i class="fas fa-map-marker-alt" style="color:'+col+';margin-right:6px"></i>'+b.n+'</div>'
+      +'<div class="pop-index" style="color:'+col+'">'+idx+'</div>'
+      +'<div class="pop-level" style="color:'+col+'">'+indexLabel(idx)+'</div>'
+      +'<div class="pop-items">';
+
+    if(bInc.length){
+      bInc.slice(0,4).forEach(function(i){
+        popHtml+='<div class="pop-item"><i class="fas fa-circle" style="color:'+crimeColor(i.type)+';font-size:.4rem"></i>'
+          +crimeLabel(i.type)+' — '+i.description.substring(0,60)+'…</div>';
+      });
+      if(bInc.length>4)popHtml+='<div class="pop-item" style="color:var(--text3)">+mais '+(bInc.length-4)+' ocorrências</div>';
+    }else{
+      popHtml+='<div style="color:var(--text3);font-size:.75rem">Nenhum incidente registrado.</div>';
+    }
+    popHtml+='</div>';
+    m.getPopup().setContent(popHtml);
+  });
+}
+
+// ── Tabs ───────────────────────────────────────────
+document.querySelectorAll('.tab').forEach(function(t){
+  t.addEventListener('click',function(){
+    var tab=this.dataset.tab;
+    STATE.activeTab=tab;
+    document.querySelectorAll('.tab').forEach(function(x){x.classList.remove('active')});
+    document.querySelectorAll('.tab-pane').forEach(function(x){x.classList.remove('active')});
+    this.classList.add('active');
+    document.getElementById('tab-'+tab).classList.add('active');
+  });
+});
+
+// ── Renderiza ranking ──────────────────────────────
+function renderRanking(neighborhoods){
+  var el=document.getElementById('ranking-list');
+  var pairs=Object.entries(neighborhoods).sort(function(a,b){return b[1]-a[1]});
+  if(!pairs.length){
+    el.innerHTML='<div class="empty"><i class="fas fa-chart-bar"></i><p>Nenhum dado disponível ainda.</p></div>';
+    return;
+  }
+  var max=pairs[0][1]||1;
+  var html='';
+  pairs.forEach(function(p,i){
+    var name=p[0],val=p[1],col=indexColor(val);
+    var numCls=i===0?'gold':i===1?'silver':i===2?'bronze':'';
+    html+='<div class="rank-item" onclick="focusBairro(\''+name+'\')">'
+      +'<span class="rank-num '+numCls+'">'+(i+1)+'</span>'
+      +'<span class="rank-name">'+name+'</span>'
+      +'<div class="rank-bar-wrap"><div class="rank-bar" style="width:'+(val/max*100)+'%;background:'+col+'"></div></div>'
+      +'<span class="rank-score" style="color:'+col+'">'+val+'</span>'
+      +'</div>';
+  });
+  el.innerHTML=html;
+}
+
+// ── Renderiza notícias ─────────────────────────────
+function renderNews(incidents){
+  var el=document.getElementById('news-list');
+  if(!incidents||!incidents.length){
+    el.innerHTML='<div class="empty"><i class="fas fa-newspaper"></i><p>Nenhuma notícia registrada.</p></div>';
+    return;
+  }
+  var sorted=incidents.slice().sort(function(a,b){return(b.severity||0)-(a.severity||0)});
+  var html='';
+  sorted.forEach(function(inc){
+    var col=crimeColor(inc.type);
+    var dt=inc.datetime?new Date(inc.datetime).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+    html+='<div class="news-item c-'+inc.type+'" onclick="focusBairro(\''+inc.neighborhood+'\')">'
+      +'<div class="news-header">'
+      +'<span class="news-badge" style="color:'+col+'">'+crimeIcon(inc.type)+' '+crimeLabel(inc.type)+'</span>'
+      +'<span class="news-neigh">'+inc.neighborhood+'</span>'
+      +'<span class="news-src">'+inc.source+'</span>'
+      +'</div>'
+      +'<div class="news-desc">'+inc.description+'</div>'
+      +(dt?'<div class="news-time"><i class="far fa-clock" style="margin-right:3px"></i>'+dt+'</div>':'')
+      +'</div>';
+  });
+  el.innerHTML=html;
+}
+
+// ── Renderiza resumo da IA ─────────────────────────
+function renderSummary(data){
+  var el=document.getElementById('summary-wrap');
+  if(!data){
+    el.innerHTML='<div class="empty"><i class="fas fa-robot"></i><p>Aguardando análise…</p></div>';
+    return;
+  }
+  var srcs='';
+  if(data.sources&&data.sources.length){
+    srcs='<div class="sources-list">';
+    data.sources.forEach(function(s){srcs+='<span class="source-tag">'+s+'</span>'});
+    srcs+='</div>';
+  }
+  el.innerHTML='<div class="summary-box">'
+    +'<div class="ia-tag"><i class="fas fa-robot"></i>Análise Gemini AI</div>'
+    +(data.summary||'Sem resumo disponível.')
+    +srcs+'</div>'
+    +'<div style="font-size:.72rem;color:var(--text3);margin-top:8px">'
+    +'<i class="fas fa-info-circle" style="margin-right:4px"></i>'
+    +'Dados coletados em: '+( data.timestamp_br||'—')
+    +'</div>';
+}
+
+// ── Atualiza cards de stats ────────────────────────
+function updateStats(data){
+  var inc=data.incidents||[];
+  var neigh=data.neighborhoods||{};
+  var vals=Object.values(neigh);
+  var crit=vals.filter(function(v){return v>=81}).length;
+  var alto=vals.filter(function(v){return v>=61&&v<81}).length;
+  var mod =vals.filter(function(v){return v>=41&&v<61}).length;
+  var baixo=vals.filter(function(v){return v>0&&v<41}).length;
+  var bairrosAfet=vals.filter(function(v){return v>0}).length;
+  var maisPerig='';
+  if(vals.length){
+    var pairs=Object.entries(neigh).sort(function(a,b){return b[1]-a[1]});
+    if(pairs.length)maisPerig=pairs[0][0];
+  }
+
+  setText('sc-crit',crit);
+  setText('sc-alto',alto);
+  setText('sc-mod',mod);
+  setText('sc-baixo',baixo);
+  setText('sc-total',inc.length);
+  setText('h-total',inc.length);
+  setText('h-bairros',bairrosAfet);
+  setText('h-mais-perig',maisPerig||'—');
+  setText('lu-time',data.timestamp_br||'—');
+}
+
+function setText(id,v){var e=document.getElementById(id);if(e)e.textContent=v}
+
+// ── Foca bairro no mapa ────────────────────────────
+window.focusBairro=function(name){
+  var bn=name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+  var found=BAIRROS.find(function(b){
+    var x=b.n.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+    return x===bn||x.includes(bn)||bn.includes(x);
+  });
+  if(found){
+    map.flyTo([found.lat,found.lng],15,{duration:1});
+    var m=STATE.markers[found.n]||STATE.markers[found.id];
+    if(m)setTimeout(function(){m.openPopup()},900);
+  }
+};
+
+// ── Carrega dados do servidor ──────────────────────
+function loadData(cb){
+  fetch('proxy.php?action=get&_='+Date.now())
+    .then(function(r){return r.json()})
+    .then(function(res){
+      if(res.status==='ok'&&res.data){
+        applyData(res.data);
+      } else {
+        setStatus('info','Sem dados locais. Clique em "Atualizar" para buscar notícias.');
+      }
+      if(cb)cb(res);
+    })
+    .catch(function(e){
+      setStatus('error','Erro ao carregar dados: '+e.message);
+    });
+}
+
+function applyData(data){
+  STATE.data=data;
+  updateMarkers(data.neighborhoods||{},data.incidents||[]);
+  renderRanking(data.neighborhoods||{});
+  renderNews(data.incidents||[]);
+  renderSummary(data);
+  updateStats(data);
+  setStatus('ok','Dados carregados — '+( data.timestamp_br||''));
+}
+
+// ── Aciona atualização via IA ──────────────────────
+window.triggerUpdate=function(){
+  if(STATE.isUpdating)return;
+  STATE.isUpdating=true;
+  var btn=document.getElementById('btn-upd');
+  btn.disabled=true;btn.classList.add('loading');
+  document.getElementById('map-overlay').classList.add('show');
+  setStatus('loading','Consultando notícias via Gemini AI…');
+
+  // Pega token do servidor
+  fetch('proxy.php?action=token')
+    .then(function(r){return r.json()})
+    .then(function(tok){
+      return fetch('proxy.php?action=update&t='+tok.token,{method:'POST'});
+    })
+    .then(function(r){return r.json()})
+    .then(function(res){
+      done();
+      if(res.status==='success'){
+        applyData(res.data);
+        setStatus('ok','Atualizado com sucesso! '+(res.data.total_incidents||0)+' incidentes encontrados.');
+      } else if(res.status==='rate_limited'){
+        if(res.data)applyData(res.data);
+        setStatus('info',res.message||'Limite de atualização atingido.');
+      } else {
+        setStatus('error',res.message||'Erro desconhecido ao atualizar.');
+      }
+    })
+    .catch(function(e){
+      done();
+      setStatus('error','Falha na atualização: '+e.message);
+    });
+
+  function done(){
+    STATE.isUpdating=false;
+    btn.disabled=false;btn.classList.remove('loading');
+    document.getElementById('map-overlay').classList.remove('show');
+  }
+};
+
+// ── Auto-update ────────────────────────────────────
+document.getElementById('auto-chk').addEventListener('change',function(){
+  if(this.checked){
+    startAuto();
+  } else {
+    stopAuto();
+    document.getElementById('next-upd').textContent='';
+  }
+});
+
+function startAuto(){
+  stopAuto();
+  setNextLabel();
+  STATE.autoTimer=setInterval(function(){
+    triggerUpdate();
+    setNextLabel();
+  },3600000); // 1 hora
+}
+
+function stopAuto(){
+  if(STATE.autoTimer){clearInterval(STATE.autoTimer);STATE.autoTimer=null}
+}
+
+function setNextLabel(){
+  STATE.nextUpdateAt=Date.now()+3600000;
+  tickNextLabel();
+}
+
+function tickNextLabel(){
+  if(!STATE.nextUpdateAt)return;
+  var rem=Math.max(0,STATE.nextUpdateAt-Date.now());
+  var m=Math.floor(rem/60000);
+  var s=Math.floor((rem%60000)/1000);
+  document.getElementById('next-upd').textContent=
+    'Próxima atualização: '+pad(m)+'m '+pad(s)+'s';
+  if(rem>0)setTimeout(tickNextLabel,1000);
+}
+function pad(n){return n<10?'0'+n:n}
+
+// ── Status bar ─────────────────────────────────────
+function setStatus(type,msg){
+  var dot=document.getElementById('status-dot');
+  var txt=document.getElementById('status-msg');
+  dot.className='status-dot';
+  if(type==='loading')dot.classList.add('loading');
+  if(type==='error')dot.classList.add('error');
+  txt.textContent=msg;
+}
+
+// ── Init ───────────────────────────────────────────
+setStatus('loading','Carregando dados…');
+loadData(function(){
+  setStatus('ok','Sistema pronto. Bairros monitorados: '+BAIRROS.length);
+});
+</script>
+</body>
+</html>
